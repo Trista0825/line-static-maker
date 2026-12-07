@@ -57,6 +57,12 @@
   footer{text-align:center;font-size:12px;color:var(--muted);padding:20px}
   .sticky{position:sticky;bottom:12px;z-index:5;box-shadow:0 6px 24px rgba(0,0,0,.08)}
   .tag.crop{background:#fff4d6;color:var(--amber)}
+  .seg{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+  .seg button{border:0;border-radius:9px;padding:10px 26px;font-size:16px;font-weight:600;color:var(--muted);background:transparent}
+  .seg button.on{background:var(--green);color:#fff}
+  .modebar{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  [data-only]{display:none}
+  body.m-sticker [data-only=sticker], body.m-emoji [data-only=emoji]{display:revert}
   /* 裁切視窗 */
   .modal{position:fixed;inset:0;background:rgba(20,26,30,.6);z-index:50;display:flex;align-items:center;justify-content:center;padding:12px}
   .modal[hidden]{display:none}
@@ -99,31 +105,45 @@
   @media (max-width:760px){ .crop-side{flex:1 1 100%} #sheetScroll{max-height:55vh} }
 </style>
 </head>
-<body>
+<body class="m-sticker">
 <header>
-  <h1>LINE 貼圖整理工具</h1>
+  <h1>LINE 貼圖／表情貼整理工具</h1>
   <p>上傳圖片 → 自動去背、裁切、縮放、留邊 → 依 LINE Creators Market 規格命名打包成 ZIP。所有處理都在你的瀏覽器內完成，圖片不會上傳到任何伺服器。</p>
 </header>
 
 <main>
+  <div class="modebar">
+    <div class="seg" role="tablist">
+      <button id="tabSticker" class="on" role="tab">貼圖</button>
+      <button id="tabEmoji" role="tab">表情貼</button>
+    </div>
+    <span class="hint" style="margin:0">兩邊的圖片各自保留，可以隨時切換。</span>
+  </div>
+
   <section class="panel">
-    <h2>LINE 靜態貼圖上傳規格</h2>
-    <ul class="rules">
+    <h2 data-only="sticker">LINE 靜態貼圖上傳規格</h2>
+    <ul class="rules" data-only="sticker">
       <li><b>貼圖圖片</b>：8 / 16 / 24 / 32 / 40 張，最大 W370 × H320 px，寬高需為偶數，檔名 01.png、02.png…</li>
       <li><b>主要圖片</b>：W240 × H240 px，檔名 main.png；<b>聊天室標籤圖片</b>：W96 × H74 px，檔名 tab.png</li>
       <li>PNG、背景透明、RGB、72 dpi 以上；每張 1 MB 以下，ZIP 整包 60 MB 以下；圖案與邊緣約留 10 px 空白</li>
+    </ul>
+    <h2 data-only="emoji">LINE 表情貼上傳規格</h2>
+    <ul class="rules" data-only="emoji">
+      <li><b>表情貼圖片</b>：8～40 張，固定 W180 × H180 px，檔名 001.png、002.png…</li>
+      <li><b>聊天室標籤圖片</b>：W96 × H74 px，檔名 tab.png（表情貼不需要主要圖片）</li>
+      <li>PNG、背景透明、RGB、72 dpi 以上；每張 1 MB 以下，ZIP 整包 20 MB 以下；LINE 建議圖案盡量填滿畫面、不要留太多空白</li>
     </ul>
   </section>
 
   <section class="panel">
     <h2>設定</h2>
     <div class="row">
-      <label>貼圖張數
+      <label><span class="mname">貼圖</span>張數
         <select id="count">
           <option>8</option><option>16</option><option>24</option><option>32</option><option>40</option>
         </select>
       </label>
-      <label>輸出尺寸
+      <label id="modeWrap">輸出尺寸
         <select id="mode">
           <option value="trim">依圖案大小（最大 370×320，偶數）</option>
           <option value="fixed">固定 370×320 畫布</option>
@@ -147,7 +167,7 @@
       <input type="file" id="files" accept="image/*" multiple hidden>
     </div>
     <div class="row split-row" style="margin-top:14px">
-      <span style="font-size:14px;font-weight:600">或上傳一整張大圖，在上面手動框出每張貼圖：</span>
+      <span style="font-size:14px;font-weight:600">或上傳一整張大圖，在上面手動框出每張<span class="mname">貼圖</span>：</span>
       <input type="file" id="sheet" accept="image/*">
       <button id="reopenSheet" hidden>回到上一張大圖繼續框</button>
     </div>
@@ -160,13 +180,13 @@
       <input type="file" id="singleFile" accept="image/*">
       <label>用途
         <select id="singleKind">
-          <option value="sticker">貼圖（最大 370×320）</option>
+          <option value="item">貼圖（最大 370×320）</option>
           <option value="main">主要圖片（240×240）</option>
           <option value="tab">聊天室標籤（96×74）</option>
         </select>
       </label>
       <button id="singleCrop" disabled>✂ 裁切</button>
-      <button id="singleAdd" disabled title="把這張也加到下方的貼圖組">加入貼圖組</button>
+      <button id="singleAdd" disabled title="把這張也加到下方的列表">加入<span class="mname">貼圖</span>組</button>
       <button class="primary" id="singleDl" disabled style="padding:8px 20px;font-size:15px">下載 PNG</button>
     </div>
     <div id="singleBox" class="row" style="margin-top:14px;align-items:flex-end" hidden>
@@ -177,7 +197,7 @@
 
   <section class="panel">
     <div class="row" style="justify-content:space-between">
-      <h2 style="margin:0">貼圖（拖曳卡片可調整順序）</h2>
+      <h2 style="margin:0"><span class="mname">貼圖</span>（拖曳卡片可調整順序）</h2>
       <div class="row">
         <button id="sortName">依原檔名排序</button>
         <button id="clearAll">全部清除</button>
@@ -188,11 +208,11 @@
   </section>
 
   <section class="panel">
-    <h2>主要圖片與標籤圖片</h2>
+    <h2><span data-only="sticker">主要圖片與</span>標籤圖片</h2>
     <div class="specials">
-      <figure><canvas id="mainPrev" class="checker" width="240" height="240"></canvas>main.png（240×240）</figure>
+      <figure data-only="sticker"><canvas id="mainPrev" class="checker" width="240" height="240"></canvas>main.png（240×240）</figure>
       <figure><canvas id="tabPrev" class="checker" width="96" height="74"></canvas>tab.png（96×74）</figure>
-      <div class="hint" style="max-width:360px">預設使用第 1 張。在任一張卡片上按「設為主圖」「設為標籤」即可更換。</div>
+      <div class="hint" style="max-width:360px">預設使用第 1 張。在任一張卡片上按<span data-only="sticker">「設為主圖」</span>「設為標籤」即可更換。</div>
     </div>
   </section>
 
@@ -217,9 +237,9 @@
       <div class="crop-side">
         <label>比例
           <select id="ratio">
-            <option value="370/320">貼圖 370:320（填滿畫布）</option>
+            <option value="370/320">370:320（貼圖填滿畫布）</option>
             <option value="0">自由</option>
-            <option value="1">1:1（主圖）</option>
+            <option value="1">1:1（表情貼／主圖）</option>
             <option value="96/74">96:74（標籤）</option>
             <option value="src">原圖比例</option>
           </select>
@@ -251,7 +271,7 @@
         <select id="sRatio">
           <option value="0">自由</option>
           <option value="370/320">貼圖 370:320</option>
-          <option value="1">1:1</option>
+          <option value="1">1:1（表情貼）</option>
         </select>
       </label>
       <label>縮放
@@ -281,7 +301,7 @@
           <li>在空白處<b>拖曳</b>畫出一個新框</li>
           <li>點框選取，拖曳框移動，拖曳<b>控制點</b>縮放</li>
           <li>按 Delete 刪除選取的框</li>
-          <li>框的編號就是貼圖順序（01、02…）</li>
+          <li>框的編號就是<span class="mname">貼圖</span>的順序</li>
           <li>不用框得很準：輸出時會自動縮放、留邊成合規尺寸，加入後也還能按「✂ 裁切」再回到大圖微調</li>
         </ul>
       </div>
@@ -300,13 +320,25 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 (() => {
-  const SPEC = { sticker:{w:370,h:320}, main:{w:240,h:240}, tab:{w:96,h:74} };
-  const MAX_BYTES = 1024*1024, MAX_ZIP = 60*1024*1024;
+  const SPEC = { main:{w:240,h:240}, tab:{w:96,h:74} };
+  const MAX_BYTES = 1024*1024;
+  const PROFILES = {
+    sticker:{ name:'貼圖', item:{w:370,h:320}, fixedOnly:false, pad:2, hasMain:true,
+      counts:[8,16,24,32,40], zipMax:60, zipName:'line_stickers.zip', ratio:'370/320', itemLabel:'貼圖（最大 370×320）' },
+    emoji:{ name:'表情貼', item:{w:180,h:180}, fixedOnly:true, pad:3, hasMain:false,
+      counts:Array.from({length:33},(_,i)=>i+8), zipMax:20, zipName:'line_emoji.zip', ratio:'1', itemLabel:'表情貼（180×180）' }
+  };
+  let MODE = 'sticker';
+  const prof = () => PROFILES[MODE];
   const $ = s => document.querySelector(s);
   const even = n => (n % 2 ? n + 1 : n);
-  const pad = n => String(n).padStart(2,'0');
+  const pad = n => String(n).padStart(prof().pad,'0');
   let items = [];            // {id, name, src, prep, prepKey, out, bytes}
   let mainId = null, tabId = null, uid = 0;
+  const store = {
+    sticker:{items:[], mainId:null, tabId:null, count:'8', margin:'10'},
+    emoji:{items:[], mainId:null, tabId:null, count:'8', margin:'2'}
+  };
 
   const opts = () => ({
     count:+$('#count').value, mode:$('#mode').value,
@@ -401,8 +433,15 @@
   const toBlob = c => new Promise(res => c.toBlob(res,'image/png'));
   const fmtKB = b => b>=1024*1024 ? (b/1024/1024).toFixed(2)+' MB' : Math.ceil(b/1024)+' KB';
 
+  // kind: 'item'（貼圖或表情貼本體）、'main'、'tab'
+  function outFor(prep, kind, o){
+    if(kind==='item'){ const P=prof(); return compose(prep, P.item.w, P.item.h, o.margin, P.fixedOnly || o.mode==='fixed', o.upscale); }
+    const {w,h}=SPEC[kind];
+    return compose(prep, w, h, kind==='main' ? Math.min(o.margin,10) : Math.min(o.margin,2), true, true);
+  }
+
   function renderSticker(item, o){
-    item.out = compose(prepare(item,o), SPEC.sticker.w, SPEC.sticker.h, o.margin, o.mode==='fixed', o.upscale);
+    item.out = outFor(prepare(item,o), 'item', o);
     item.bytes = null;
     const my = item.out;
     toBlob(my).then(b => { if(item.out===my){ item.bytes=b.size; item.blob=b; updateCardMeta(item); updateStatus(); } });
@@ -411,9 +450,7 @@
   function renderSpecial(kind){
     const o=opts(), id = kind==='main' ? mainId : tabId;
     const item = items.find(i=>i.id===id) || items[0];
-    const {w,h} = SPEC[kind];
-    const m = kind==='main' ? Math.min(o.margin,10) : Math.min(o.margin,2);
-    return item ? compose(prepare(item,o), w, h, m, true, true) : null;
+    return item ? outFor(prepare(item,o), kind, o) : null;
   }
 
   function drawSpecials(){
@@ -441,7 +478,7 @@
     pic.title='雙擊可裁切';
     btn('◀',()=>move(idx,-1),'往前');
     btn('▶',()=>move(idx,1),'往後');
-    btn('設為主圖',()=>{ mainId=item.id; refreshUI(); });
+    if(prof().hasMain) btn('設為主圖',()=>{ mainId=item.id; refreshUI(); });
     btn('設為標籤',()=>{ tabId=item.id; refreshUI(); });
     btn('✕',()=>{ items=items.filter(i=>i!==item); refreshUI(); },'移除');
     el.append(pic,meta,acts);
@@ -464,7 +501,7 @@
   function updateCardMeta(item){
     if(!item.metaEl) return;
     const effMain = mainId ?? items[0]?.id, effTab = tabId ?? items[0]?.id;
-    const tags = (item.id===effMain?'<span class="tag">主圖</span>':'') + (item.id===effTab?'<span class="tag">標籤</span>':'') + (item.crop?'<span class="tag crop">已裁切</span>':'');
+    const tags = (prof().hasMain && item.id===effMain?'<span class="tag">主圖</span>':'') + (item.id===effTab?'<span class="tag">標籤</span>':'') + (item.crop?'<span class="tag crop">已裁切</span>':'');
     const size = item.bytes==null ? '計算中…' : (item.bytes>MAX_BYTES ? `<span class="big">${fmtKB(item.bytes)}（超過 1 MB）</span>` : fmtKB(item.bytes));
     item.metaEl.innerHTML = `<div><span class="fn">${pad(item.idx+1)}.png</span><span class="tags">${tags}</span></div>
       <div>${item.out.width}×${item.out.height} · ${size}</div>
@@ -491,13 +528,11 @@
 
   // ---------- 單張快速調整 ----------
   let single=null, singleOut=null, singleBlob=null;
-  const KIND_RATIO={sticker:'370/320', main:'1', tab:'96/74'};
+  const KIND_RATIO={main:'1', tab:'96/74'};
   function renderSingle(){
     if(!single) return;
     const o=opts(), kind=$('#singleKind').value, prep=prepare(single,o);
-    const out = kind==='sticker'
-      ? compose(prep, SPEC.sticker.w, SPEC.sticker.h, o.margin, o.mode==='fixed', o.upscale)
-      : compose(prep, SPEC[kind].w, SPEC[kind].h, kind==='main' ? Math.min(o.margin,10) : Math.min(o.margin,2), true, true);
+    const out = outFor(prep, kind, o);
     singleOut=out; singleBlob=null;
     const pc=$('#singlePrev'); pc.width=out.width; pc.height=out.height; pc.getContext('2d').drawImage(out,0,0);
     $('#singleBox').hidden=false;
@@ -518,12 +553,12 @@
     renderSingle();
   };
   $('#singleKind').onchange=renderSingle;
-  $('#singleCrop').onclick=()=>{ if(!single) return; if(!single.crop) single.cropRatio=KIND_RATIO[$('#singleKind').value]; openCrop(single); };
+  $('#singleCrop').onclick=()=>{ if(!single) return; if(!single.crop){ const k=$('#singleKind').value; single.cropRatio = k==='item' ? prof().ratio : KIND_RATIO[k]; } openCrop(single); };
   $('#singleAdd').onclick=()=>{
     if(!single) return;
     const it={id:++uid, name:single.name, src:single.src, crop:single.crop, cropTrim:single.cropTrim, cropRatio:single.cropRatio};
     renderSticker(it,opts()); items.push(it); refreshUI();
-    $('#singleAdd').textContent='已加入 ✓'; setTimeout(()=>$('#singleAdd').textContent='加入貼圖組',1500);
+    const sb=$('#singleAdd'), old=sb.innerHTML; sb.textContent='已加入 ✓'; setTimeout(()=>sb.innerHTML=old,1500);
   };
   $('#singleDl').onclick=async()=>{
     if(!singleOut) return;
@@ -590,6 +625,34 @@
   $('#tol').addEventListener('input',()=>{ $('#tolV').textContent=$('#tol').value; if($('#removeBg').checked) schedule(); });
   $('#count').addEventListener('change',updateStatus);
 
+  // ---------- 貼圖／表情貼切換 ----------
+  function applyModeUI(){
+    const P=prof();
+    document.body.className='m-'+MODE;
+    $('#tabSticker').classList.toggle('on',MODE==='sticker');
+    $('#tabEmoji').classList.toggle('on',MODE==='emoji');
+    document.querySelectorAll('.mname').forEach(e=>e.textContent=P.name);
+    $('#modeWrap').style.display = P.fixedOnly ? 'none' : '';
+    const st=store[MODE];
+    $('#count').innerHTML=P.counts.map(n=>`<option>${n}</option>`).join('');
+    $('#count').value=st.count;
+    $('#margin').value=st.margin;
+    const sk=$('#singleKind'), prev=sk.value;
+    sk.innerHTML=`<option value="item">${P.itemLabel}</option>`+(P.hasMain?'<option value="main">主要圖片（240×240）</option>':'')+'<option value="tab">聊天室標籤（96×74）</option>';
+    sk.value=[...sk.options].some(o=>o.value===prev) ? prev : 'item';
+    if(single && !single.crop) delete single.cropRatio;
+  }
+  function switchMode(m){
+    if(m===MODE) return;
+    Object.assign(store[MODE],{items, mainId, tabId, count:$('#count').value, margin:$('#margin').value});
+    MODE=m;
+    ({items, mainId, tabId}=store[MODE]);
+    applyModeUI();
+    rerenderAll();
+  }
+  $('#tabSticker').onclick=()=>switchMode('sticker');
+  $('#tabEmoji').onclick=()=>switchMode('emoji');
+
   $('#exportBtn').onclick=async()=>{
     const btn=$('#exportBtn'), o=opts();
     if(typeof JSZip==='undefined'){ alert('ZIP 元件載入失敗，請確認網路連線後重新整理頁面。'); return; }
@@ -601,11 +664,12 @@
         const it=use[i]; const b=it.blob && it.bytes!=null ? it.blob : await toBlob(it.out);
         zip.file(`${pad(i+1)}.png`, b);
       }
-      zip.file('main.png', await toBlob(renderSpecial('main')));
+      if(prof().hasMain) zip.file('main.png', await toBlob(renderSpecial('main')));
       zip.file('tab.png', await toBlob(renderSpecial('tab')));
       const out=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
-      if(out.size>MAX_ZIP) alert(`ZIP 大小 ${fmtKB(out.size)}，超過 LINE 上限 60 MB，請縮小圖片後再試。`);
-      const a=document.createElement('a'); a.href=URL.createObjectURL(out); a.download='line_stickers.zip';
+      const P=prof();
+      if(out.size>P.zipMax*1024*1024) alert(`ZIP 大小 ${fmtKB(out.size)}，超過 LINE ${P.name}上限 ${P.zipMax} MB，請縮小圖片後再試。`);
+      const a=document.createElement('a'); a.href=URL.createObjectURL(out); a.download=P.zipName;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
     } finally { btn.disabled=false; btn.textContent='下載 ZIP'; }
   };
@@ -641,9 +705,10 @@
   function updateCropPreview(){
     const o=opts();
     const tmp={src:cm.item.src, crop:cropFromRect(), cropTrim:$('#cropTrim').checked};
-    const out=compose(prepare(tmp,o), SPEC.sticker.w, SPEC.sticker.h, o.margin, o.mode==='fixed', o.upscale);
+    const kind = cm.item===single ? $('#singleKind').value : 'item';
+    const out=outFor(prepare(tmp,o), kind, o);
     const pc=$('#cropPrev'); pc.width=out.width; pc.height=out.height; pc.getContext('2d').drawImage(out,0,0);
-    $('#cropOut').textContent=`輸出 ${out.width}×${out.height} px ✓ 符合 370×320 以內、偶數`;
+    $('#cropOut').textContent=`輸出 ${out.width}×${out.height} px ✓ 符合規格`;
   }
   function openCrop(item){
     cm.item=item;
@@ -654,7 +719,7 @@
     cm.scale=s; cm.W=Math.round(src.width*s); cm.H=Math.round(src.height*s);
     cropCanvas.width=cm.W; cropCanvas.height=cm.H;
     const cx=cropCanvas.getContext('2d'); cx.imageSmoothingQuality='high'; cx.drawImage(src,0,0,cm.W,cm.H);
-    $('#ratio').value=item.cropRatio || '370/320';
+    $('#ratio').value=item.cropRatio || prof().ratio;
     $('#cropTrim').checked=!!item.cropTrim;
     if(item.crop){ const c=item.crop; cm.r={x:c.x*s,y:c.y*s,w:c.w*s,h:c.h*s}; }
     else cm.r=fitRatio(cm.W/2,cm.H/2,ratioVal());
@@ -770,14 +835,14 @@
     });
     const n=sh.boxes.length, target=opts().count;
     $('#sheetCount').innerHTML = n ? `已框 <b>${n}</b> 個（目前已有 ${items.length} 張，設定 ${target} 張）` : '還沒有框，在圖上拖曳畫出第一個框';
-    $('#sAdd').disabled=!n; $('#sAdd').textContent = n ? `加入 ${n} 張貼圖` : '加入貼圖';
+    $('#sAdd').disabled=!n; $('#sAdd').textContent = n ? `加入 ${n} 張${prof().name}` : `加入${prof().name}`;
     $('#sDel').disabled = sh.sel<0;
   }
   function updateSheetPreview(){
     const pc=$('#sheetPrev'), b=sh.boxes[sh.sel];
     if(!b){ pc.width=1; pc.height=1; $('#sheetOut').textContent='點一個框來預覽'; return; }
     const o=opts(), c=roundBox(b);
-    const out=compose(prepare({src:sh.src,crop:c,cropTrim:$('#sTrim').checked},o), SPEC.sticker.w, SPEC.sticker.h, o.margin, o.mode==='fixed', o.upscale);
+    const out=outFor(prepare({src:sh.src,crop:c,cropTrim:$('#sTrim').checked},o), 'item', o);
     pc.width=out.width; pc.height=out.height; pc.getContext('2d').drawImage(out,0,0);
     $('#sheetOut').textContent=`第 ${sh.sel+1} 張 · 框 ${c.w}×${c.h} → 輸出 ${out.width}×${out.height} px`;
   }
