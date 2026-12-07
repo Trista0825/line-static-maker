@@ -55,6 +55,35 @@
   .split-row input[type=file]{font-size:13px}
   footer{text-align:center;font-size:12px;color:var(--muted);padding:20px}
   .sticky{position:sticky;bottom:12px;z-index:5;box-shadow:0 6px 24px rgba(0,0,0,.08)}
+  .tag.crop{background:#fff4d6;color:var(--amber)}
+  /* 裁切視窗 */
+  .modal{position:fixed;inset:0;background:rgba(20,26,30,.6);z-index:50;display:flex;align-items:center;justify-content:center;padding:12px}
+  .modal[hidden]{display:none}
+  .modal-box{background:#fff;border-radius:14px;max-width:1180px;width:100%;max-height:100%;overflow:auto;display:flex;flex-direction:column}
+  .modal-head{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+  .modal-head b{font-size:16px}
+  #cropInfo{font-size:13px;color:var(--muted)}
+  .crop-body{display:flex;gap:16px;padding:16px;flex-wrap:wrap}
+  #stageWrap{flex:1 1 420px;display:flex;align-items:center;justify-content:center;min-width:0}
+  #stage{position:relative;touch-action:none;user-select:none;line-height:0}
+  #cropCanvas{display:block}
+  #stage{margin:10px}
+  #clip{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+  #shade{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.5)}
+  #cropRect{position:absolute;outline:2px solid #fff;cursor:move;
+    background-image:linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35)),linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35)),linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35)),linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35));
+    background-size:1px 100%,1px 100%,100% 1px,100% 1px;background-position:33.33% 0,66.66% 0,0 33.33%,0 66.66%;background-repeat:no-repeat}
+  #cropRect i{position:absolute;width:16px;height:16px;background:var(--green);border:2px solid #fff;border-radius:3px;margin:-8px 0 0 -8px;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+  #cropRect i[data-d=nw]{left:0;top:0;cursor:nwse-resize} #cropRect i[data-d=n]{left:50%;top:0;cursor:ns-resize}
+  #cropRect i[data-d=ne]{left:100%;top:0;cursor:nesw-resize} #cropRect i[data-d=e]{left:100%;top:50%;cursor:ew-resize}
+  #cropRect i[data-d=se]{left:100%;top:100%;cursor:nwse-resize} #cropRect i[data-d=s]{left:50%;top:100%;cursor:ns-resize}
+  #cropRect i[data-d=sw]{left:0;top:100%;cursor:nesw-resize} #cropRect i[data-d=w]{left:0;top:50%;cursor:ew-resize}
+  .crop-side{flex:0 0 300px;display:flex;flex-direction:column;gap:12px;font-size:14px}
+  .crop-side .pv{border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
+  #cropPrev{max-width:100%;outline:1px dashed rgba(6,199,85,.7)}
+  #cropOut{font-weight:600;margin-top:4px}
+  .modal-foot{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+  @media (max-width:760px){ .crop-side{flex:1 1 100%} }
 </style>
 </head>
 <body>
@@ -141,6 +170,46 @@
     </div>
   </section>
 </main>
+<div id="cropModal" class="modal" hidden>
+  <div class="modal-box">
+    <div class="modal-head"><b>手動裁切</b><span id="cropInfo"></span></div>
+    <div class="crop-body">
+      <div id="stageWrap">
+        <div id="stage" class="checker">
+          <canvas id="cropCanvas"></canvas>
+          <div id="clip"><div id="shade"></div></div>
+          <div id="cropRect"><i data-d="nw"></i><i data-d="n"></i><i data-d="ne"></i><i data-d="e"></i><i data-d="se"></i><i data-d="s"></i><i data-d="sw"></i><i data-d="w"></i></div>
+        </div>
+      </div>
+      <div class="crop-side">
+        <label>比例
+          <select id="ratio">
+            <option value="370/320">貼圖 370:320（填滿畫布）</option>
+            <option value="0">自由</option>
+            <option value="1">1:1（主圖）</option>
+            <option value="96/74">96:74（標籤）</option>
+            <option value="src">原圖比例</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="cropTrim"> 裁切後再自動修掉透明空白</label>
+        <button id="cropAll">選取整張</button>
+        <div class="pv">
+          <div style="font-size:13px;color:var(--muted);margin-bottom:6px">輸出預覽（套用目前的留邊、去背設定）</div>
+          <canvas id="cropPrev" class="checker"></canvas>
+          <div id="cropOut"></div>
+        </div>
+        <p class="hint" style="margin:0">拖曳框內移動，拖曳綠色控制點縮放。按 Esc 取消、Enter 套用。</p>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button id="cropReset">移除裁切</button>
+      <span style="flex:1"></span>
+      <button id="cropCancel">取消</button>
+      <button class="primary" id="cropApply" style="padding:8px 20px;font-size:15px">套用</button>
+    </div>
+  </div>
+</div>
+
 <footer>非 LINE 官方工具。規格依 LINE Creators Market 製作指南整理，提交前仍請以官方最新規定為準。</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -216,10 +285,16 @@
   }
 
   function prepare(item, o){
-    const key = o.removeBg ? 'bg'+o.tol : 'raw';
+    const c = item.crop;
+    const key = (o.removeBg ? 'bg'+o.tol : 'raw') + (c ? `|${c.x},${c.y},${c.w},${c.h}|${item.cropTrim?1:0}` : '');
     if(item.prepKey !== key){
-      const img = o.removeBg ? removeBackground(item.src,o.tol) : item.src;
-      item.prep = { img, box: contentBox(img) || {x:0,y:0,w:img.width,h:img.height} };
+      let img = item.src;
+      if(c){ const t=newCanvas(c.w,c.h); ctx2d(t).drawImage(img,c.x,c.y,c.w,c.h,0,0,c.w,c.h); img=t; }
+      if(o.removeBg) img = removeBackground(img,o.tol);
+      const full = {x:0,y:0,w:img.width,h:img.height};
+      // 手動裁切時預設完全照裁切範圍；未裁切或勾選修邊時才自動修掉透明空白
+      const box = (c && !item.cropTrim) ? full : (contentBox(img) || full);
+      item.prep = { img, box };
       item.prepKey = key;
     }
     return item.prep;
@@ -276,6 +351,9 @@
     const meta=document.createElement('div'); meta.className='meta';
     const acts=document.createElement('div'); acts.className='acts';
     const btn=(t,f,title)=>{ const b=document.createElement('button'); b.textContent=t; if(title)b.title=title; b.onclick=e=>{e.stopPropagation();f();}; acts.appendChild(b); };
+    btn('✂ 裁切',()=>openCrop(item),'手動裁切');
+    pic.addEventListener('dblclick',()=>openCrop(item));
+    pic.title='雙擊可裁切';
     btn('◀',()=>move(idx,-1),'往前');
     btn('▶',()=>move(idx,1),'往後');
     btn('設為主圖',()=>{ mainId=item.id; refreshUI(); });
@@ -301,7 +379,7 @@
   function updateCardMeta(item){
     if(!item.metaEl) return;
     const effMain = mainId ?? items[0]?.id, effTab = tabId ?? items[0]?.id;
-    const tags = (item.id===effMain?'<span class="tag">主圖</span>':'') + (item.id===effTab?'<span class="tag">標籤</span>':'');
+    const tags = (item.id===effMain?'<span class="tag">主圖</span>':'') + (item.id===effTab?'<span class="tag">標籤</span>':'') + (item.crop?'<span class="tag crop">已裁切</span>':'');
     const size = item.bytes==null ? '計算中…' : (item.bytes>MAX_BYTES ? `<span class="big">${fmtKB(item.bytes)}（超過 1 MB）</span>` : fmtKB(item.bytes));
     item.metaEl.innerHTML = `<div><span class="fn">${pad(item.idx+1)}.png</span><span class="tags">${tags}</span></div>
       <div>${item.out.width}×${item.out.height} · ${size}</div>
@@ -407,6 +485,115 @@
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
     } finally { btn.disabled=false; btn.textContent='下載 ZIP'; }
   };
+
+  // ---------- 手動裁切 ----------
+  const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);
+  const cm={item:null,scale:1,W:0,H:0,r:null,drag:null};
+  const modal=$('#cropModal'), stage=$('#stage'), rectEl=$('#cropRect'), cropCanvas=$('#cropCanvas');
+
+  function ratioVal(){
+    const v=$('#ratio').value;
+    if(v==='0') return 0;
+    if(v==='src') return cm.item.src.width/cm.item.src.height;
+    const [a,b]=v.split('/').map(Number); return b ? a/b : a;
+  }
+  function fitRatio(cx,cy,ratio){
+    let w=cm.W, h=cm.H;
+    if(ratio){ if(w/h>ratio) w=h*ratio; else h=w/ratio; }
+    return {x:clamp(cx-w/2,0,cm.W-w), y:clamp(cy-h/2,0,cm.H-h), w, h};
+  }
+  function cropFromRect(){
+    const s=cm.scale, src=cm.item.src;
+    const x=clamp(Math.round(cm.r.x/s),0,src.width-1), y=clamp(Math.round(cm.r.y/s),0,src.height-1);
+    return {x, y, w:clamp(Math.round(cm.r.w/s),1,src.width-x), h:clamp(Math.round(cm.r.h/s),1,src.height-y)};
+  }
+  function applyRect(){
+    const r=cm.r;
+    const st={left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'};
+    Object.assign(rectEl.style,st); Object.assign($('#shade').style,st);
+    const c=cropFromRect();
+    $('#cropInfo').textContent=`裁切範圍 ${c.w}×${c.h} px（原圖 ${cm.item.src.width}×${cm.item.src.height}）· 原檔：${cm.item.name}`;
+  }
+  function updateCropPreview(){
+    const o=opts();
+    const tmp={src:cm.item.src, crop:cropFromRect(), cropTrim:$('#cropTrim').checked};
+    const out=compose(prepare(tmp,o), SPEC.sticker.w, SPEC.sticker.h, o.margin, o.mode==='fixed', o.upscale);
+    const pc=$('#cropPrev'); pc.width=out.width; pc.height=out.height; pc.getContext('2d').drawImage(out,0,0);
+    $('#cropOut').textContent=`輸出 ${out.width}×${out.height} px ✓ 符合 370×320 以內、偶數`;
+  }
+  function openCrop(item){
+    cm.item=item;
+    const src=item.src, narrow=window.innerWidth<760;
+    const maxW=narrow ? window.innerWidth-76 : Math.min(window.innerWidth-420, 820);
+    const maxH=narrow ? window.innerHeight*0.5 : window.innerHeight-260;
+    const s=Math.min(maxW/src.width, maxH/src.height);
+    cm.scale=s; cm.W=Math.round(src.width*s); cm.H=Math.round(src.height*s);
+    cropCanvas.width=cm.W; cropCanvas.height=cm.H;
+    const cx=cropCanvas.getContext('2d'); cx.imageSmoothingQuality='high'; cx.drawImage(src,0,0,cm.W,cm.H);
+    $('#ratio').value=item.cropRatio || '370/320';
+    $('#cropTrim').checked=!!item.cropTrim;
+    if(item.crop){ const c=item.crop; cm.r={x:c.x*s,y:c.y*s,w:c.w*s,h:c.h*s}; }
+    else cm.r=fitRatio(cm.W/2,cm.H/2,ratioVal());
+    modal.hidden=false; applyRect(); updateCropPreview();
+  }
+  function closeCrop(){ modal.hidden=true; cm.item=null; cm.drag=null; }
+
+  function calcRect({d,r0},dx,dy){
+    const W=cm.W, H=cm.H, ratio=ratioVal(), MIN=12;
+    if(d==='move') return {...r0, x:clamp(r0.x+dx,0,W-r0.w), y:clamp(r0.y+dy,0,H-r0.h)};
+    let L=r0.x, T=r0.y, R=r0.x+r0.w, B=r0.y+r0.h;
+    if(d.includes('w')) L=clamp(L+dx,0,R-MIN);
+    if(d.includes('e')) R=clamp(R+dx,L+MIN,W);
+    if(d.includes('n')) T=clamp(T+dy,0,B-MIN);
+    if(d.includes('s')) B=clamp(B+dy,T+MIN,H);
+    if(!ratio) return {x:L,y:T,w:R-L,h:B-T};
+    const hz=/[ew]/.test(d), vt=/[ns]/.test(d);
+    let w=R-L, h=B-T;
+    if(hz&&!vt) h=w/ratio; else if(vt&&!hz) w=h*ratio; else if(w/h>ratio) w=h*ratio; else h=w/ratio;
+    const cx=r0.x+r0.w/2, cy=r0.y+r0.h/2;
+    const maxW = d.includes('w') ? R : d.includes('e') ? W-L : 2*Math.min(cx,W-cx);
+    const maxH = d.includes('n') ? B : d.includes('s') ? H-T : 2*Math.min(cy,H-cy);
+    w=Math.min(w,maxW,maxH*ratio); h=w/ratio;
+    return {
+      x: d.includes('w') ? R-w : d.includes('e') ? L : cx-w/2,
+      y: d.includes('n') ? B-h : d.includes('s') ? T : cy-h/2, w, h
+    };
+  }
+
+  stage.addEventListener('pointerdown',e=>{
+    const d=e.target.dataset.d || (e.target===rectEl ? 'move' : null);
+    if(!d) return;
+    e.preventDefault(); stage.setPointerCapture(e.pointerId);
+    cm.drag={d, x:e.clientX, y:e.clientY, r0:{...cm.r}};
+  });
+  stage.addEventListener('pointermove',e=>{
+    if(!cm.drag) return;
+    cm.r=calcRect(cm.drag, e.clientX-cm.drag.x, e.clientY-cm.drag.y); applyRect();
+  });
+  const endDrag=()=>{ if(cm.drag){ cm.drag=null; updateCropPreview(); } };
+  stage.addEventListener('pointerup',endDrag);
+  stage.addEventListener('pointercancel',endDrag);
+
+  $('#ratio').onchange=()=>{ cm.r=fitRatio(cm.r.x+cm.r.w/2, cm.r.y+cm.r.h/2, ratioVal()); applyRect(); updateCropPreview(); };
+  $('#cropTrim').onchange=updateCropPreview;
+  $('#cropAll').onclick=()=>{ cm.r=fitRatio(cm.W/2,cm.H/2,ratioVal()); applyRect(); updateCropPreview(); };
+  $('#cropCancel').onclick=closeCrop;
+  modal.addEventListener('pointerdown',e=>{ if(e.target===modal) closeCrop(); });
+  const applyCrop=()=>{
+    const it=cm.item;
+    it.crop=cropFromRect(); it.cropTrim=$('#cropTrim').checked; it.cropRatio=$('#ratio').value;
+    renderSticker(it,opts()); closeCrop(); refreshUI();
+  };
+  $('#cropApply').onclick=applyCrop;
+  $('#cropReset').onclick=()=>{
+    const it=cm.item; delete it.crop; delete it.cropTrim; delete it.cropRatio;
+    renderSticker(it,opts()); closeCrop(); refreshUI();
+  };
+  document.addEventListener('keydown',e=>{
+    if(modal.hidden) return;
+    if(e.key==='Escape') closeCrop();
+    else if(e.key==='Enter' && e.target.tagName!=='SELECT') { e.preventDefault(); applyCrop(); }
+  });
 
   refreshUI();
 })();
