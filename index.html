@@ -53,6 +53,7 @@
   .specials canvas{display:block;margin:0 auto 6px;border:1px solid var(--line)}
   .hint{font-size:13px;color:var(--muted);margin:8px 0 0}
   .split-row input[type=file]{font-size:13px}
+  .split-row{padding:12px;border:1px solid var(--line);border-radius:10px;background:#fafbfc}
   footer{text-align:center;font-size:12px;color:var(--muted);padding:20px}
   .sticky{position:sticky;bottom:12px;z-index:5;box-shadow:0 6px 24px rgba(0,0,0,.08)}
   .tag.crop{background:#fff4d6;color:var(--amber)}
@@ -73,17 +74,29 @@
   #cropRect{position:absolute;outline:2px solid #fff;cursor:move;
     background-image:linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35)),linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35)),linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35)),linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35));
     background-size:1px 100%,1px 100%,100% 1px,100% 1px;background-position:33.33% 0,66.66% 0,0 33.33%,0 66.66%;background-repeat:no-repeat}
-  #cropRect i{position:absolute;width:16px;height:16px;background:var(--green);border:2px solid #fff;border-radius:3px;margin:-8px 0 0 -8px;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
-  #cropRect i[data-d=nw]{left:0;top:0;cursor:nwse-resize} #cropRect i[data-d=n]{left:50%;top:0;cursor:ns-resize}
-  #cropRect i[data-d=ne]{left:100%;top:0;cursor:nesw-resize} #cropRect i[data-d=e]{left:100%;top:50%;cursor:ew-resize}
-  #cropRect i[data-d=se]{left:100%;top:100%;cursor:nwse-resize} #cropRect i[data-d=s]{left:50%;top:100%;cursor:ns-resize}
-  #cropRect i[data-d=sw]{left:0;top:100%;cursor:nesw-resize} #cropRect i[data-d=w]{left:0;top:50%;cursor:ew-resize}
+  .hd i{position:absolute;width:16px;height:16px;background:var(--green);border:2px solid #fff;border-radius:3px;margin:-8px 0 0 -8px;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+  .hd i[data-d=nw]{left:0;top:0;cursor:nwse-resize} .hd i[data-d=n]{left:50%;top:0;cursor:ns-resize}
+  .hd i[data-d=ne]{left:100%;top:0;cursor:nesw-resize} .hd i[data-d=e]{left:100%;top:50%;cursor:ew-resize}
+  .hd i[data-d=se]{left:100%;top:100%;cursor:nwse-resize} .hd i[data-d=s]{left:50%;top:100%;cursor:ns-resize}
+  .hd i[data-d=sw]{left:0;top:100%;cursor:nesw-resize} .hd i[data-d=w]{left:0;top:50%;cursor:ew-resize}
   .crop-side{flex:0 0 300px;display:flex;flex-direction:column;gap:12px;font-size:14px}
   .crop-side .pv{border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
   #cropPrev{max-width:100%;outline:1px dashed rgba(6,199,85,.7)}
   #cropOut{font-weight:600;margin-top:4px}
   .modal-foot{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
-  @media (max-width:760px){ .crop-side{flex:1 1 100%} }
+  /* 大圖框選 */
+  .sheet-tools{padding:10px 16px;border-bottom:1px solid var(--line);gap:10px 18px}
+  .sheet-tools input[type=number]{width:56px}
+  #sheetScroll{flex:1 1 480px;overflow:auto;min-width:0;background:#eef1f3;border-radius:8px;max-height:calc(100vh - 300px)}
+  #sheetStage{position:relative;touch-action:none;user-select:none;line-height:0;margin:12px;display:inline-block;cursor:crosshair}
+  #sheetCanvas{display:block}
+  .sbox{position:absolute;border:2px solid var(--green);background:rgba(6,199,85,.12);cursor:move;line-height:1}
+  .sbox b{position:absolute;left:-2px;top:-2px;background:var(--green);color:#fff;font-size:12px;padding:3px 6px;border-radius:0 0 6px 0;pointer-events:none}
+  .sbox.sel{border-color:#ff8a00;background:rgba(255,138,0,.14);z-index:2}
+  .sbox.sel b{background:#ff8a00;left:12px}
+  .sbox.sel i{background:#ff8a00}
+  #sheetPrev{max-width:100%;outline:1px dashed rgba(6,199,85,.7)}
+  @media (max-width:760px){ .crop-side{flex:1 1 100%} #sheetScroll{max-height:55vh} }
 </style>
 </head>
 <body>
@@ -134,11 +147,31 @@
       <input type="file" id="files" accept="image/*" multiple hidden>
     </div>
     <div class="row split-row" style="margin-top:14px">
-      <span style="font-size:14px;font-weight:600">或從一整張排好的大圖切割：</span>
+      <span style="font-size:14px;font-weight:600">或上傳一整張大圖，在上面手動框出每張貼圖：</span>
       <input type="file" id="sheet" accept="image/*">
-      <label>列 <input type="number" id="rows" value="2" min="1" max="10"></label>
-      <label>欄 <input type="number" id="cols" value="4" min="1" max="10"></label>
-      <button id="doSplit">切割加入</button>
+      <button id="reopenSheet" hidden>回到上一張大圖繼續框</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>單張快速調整</h2>
+    <p class="hint" style="margin:-6px 0 12px">只想處理一張圖？上傳後自動調成 LINE 規定的尺寸，直接下載單一 PNG（會套用上方的留邊、去背設定）。</p>
+    <div class="row">
+      <input type="file" id="singleFile" accept="image/*">
+      <label>用途
+        <select id="singleKind">
+          <option value="sticker">貼圖（最大 370×320）</option>
+          <option value="main">主要圖片（240×240）</option>
+          <option value="tab">聊天室標籤（96×74）</option>
+        </select>
+      </label>
+      <button id="singleCrop" disabled>✂ 裁切</button>
+      <button id="singleAdd" disabled title="把這張也加到下方的貼圖組">加入貼圖組</button>
+      <button class="primary" id="singleDl" disabled style="padding:8px 20px;font-size:15px">下載 PNG</button>
+    </div>
+    <div id="singleBox" class="row" style="margin-top:14px;align-items:flex-end" hidden>
+      <canvas id="singlePrev" class="checker" style="max-width:100%;outline:1px dashed rgba(6,199,85,.7)"></canvas>
+      <div id="singleInfo" style="font-size:14px"></div>
     </div>
   </section>
 
@@ -178,7 +211,7 @@
         <div id="stage" class="checker">
           <canvas id="cropCanvas"></canvas>
           <div id="clip"><div id="shade"></div></div>
-          <div id="cropRect"><i data-d="nw"></i><i data-d="n"></i><i data-d="ne"></i><i data-d="e"></i><i data-d="se"></i><i data-d="s"></i><i data-d="sw"></i><i data-d="w"></i></div>
+          <div id="cropRect" class="hd"><i data-d="nw"></i><i data-d="n"></i><i data-d="ne"></i><i data-d="e"></i><i data-d="se"></i><i data-d="s"></i><i data-d="sw"></i><i data-d="w"></i></div>
         </div>
       </div>
       <div class="crop-side">
@@ -206,6 +239,58 @@
       <span style="flex:1"></span>
       <button id="cropCancel">取消</button>
       <button class="primary" id="cropApply" style="padding:8px 20px;font-size:15px">套用</button>
+    </div>
+  </div>
+</div>
+
+<div id="sheetModal" class="modal" hidden>
+  <div class="modal-box">
+    <div class="modal-head"><b>大圖手動框選</b><span id="sheetInfo"></span></div>
+    <div class="row sheet-tools">
+      <label>新框比例
+        <select id="sRatio">
+          <option value="0">自由</option>
+          <option value="370/320">貼圖 370:320</option>
+          <option value="1">1:1</option>
+        </select>
+      </label>
+      <label>縮放
+        <select id="sZoom">
+          <option value="fit">符合視窗</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option>
+        </select>
+      </label>
+      <span style="display:flex;gap:6px;align-items:center;font-size:14px">格線
+        <input type="number" id="gRows" value="2" min="1" max="10">列 ×
+        <input type="number" id="gCols" value="4" min="1" max="10">欄
+        <button id="gMake">產生框</button>
+      </span>
+      <button id="sSort">依位置重新編號</button>
+      <button id="sDel">刪除選取的框</button>
+      <button id="sClear">清除全部框</button>
+      <label><input type="checkbox" id="sTrim" checked> 自動修掉框內透明空白</label>
+    </div>
+    <div class="crop-body">
+      <div id="sheetScroll"><div id="sheetStage"><canvas id="sheetCanvas"></canvas><div id="sheetBoxes"></div></div></div>
+      <div class="crop-side">
+        <div class="pv">
+          <div style="font-size:13px;color:var(--muted);margin-bottom:6px">選取的框輸出預覽</div>
+          <canvas id="sheetPrev" class="checker" width="1" height="1"></canvas>
+          <div id="sheetOut" style="font-weight:600;margin-top:4px"></div>
+        </div>
+        <ul class="rules" style="padding-left:18px">
+          <li>在空白處<b>拖曳</b>畫出一個新框</li>
+          <li>點框選取，拖曳框移動，拖曳<b>控制點</b>縮放</li>
+          <li>按 Delete 刪除選取的框</li>
+          <li>框的編號就是貼圖順序（01、02…）</li>
+          <li>不用框得很準：輸出時會自動縮放、留邊成合規尺寸，加入後也還能按「✂ 裁切」再回到大圖微調</li>
+        </ul>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span id="sheetCount" style="font-size:14px"></span>
+      <span style="flex:1"></span>
+      <button id="sCancel">取消</button>
+      <button class="primary" id="sAdd" style="padding:8px 20px;font-size:15px">加入貼圖</button>
     </div>
   </div>
 </div>
@@ -401,8 +486,53 @@
   function rerenderAll(){
     const o=opts();
     items.forEach(it=>renderSticker(it,o));
-    refreshUI();
+    refreshUI(); renderSingle();
   }
+
+  // ---------- 單張快速調整 ----------
+  let single=null, singleOut=null, singleBlob=null;
+  const KIND_RATIO={sticker:'370/320', main:'1', tab:'96/74'};
+  function renderSingle(){
+    if(!single) return;
+    const o=opts(), kind=$('#singleKind').value, prep=prepare(single,o);
+    const out = kind==='sticker'
+      ? compose(prep, SPEC.sticker.w, SPEC.sticker.h, o.margin, o.mode==='fixed', o.upscale)
+      : compose(prep, SPEC[kind].w, SPEC[kind].h, kind==='main' ? Math.min(o.margin,10) : Math.min(o.margin,2), true, true);
+    singleOut=out; singleBlob=null;
+    const pc=$('#singlePrev'); pc.width=out.width; pc.height=out.height; pc.getContext('2d').drawImage(out,0,0);
+    $('#singleBox').hidden=false;
+    $('#singleInfo').innerHTML=`輸出 <b>${out.width}×${out.height}</b> px · 計算檔案大小中…`;
+    toBlob(out).then(b=>{
+      if(singleOut!==out) return;
+      singleBlob=b;
+      const big=b.size>MAX_BYTES;
+      $('#singleInfo').innerHTML=`輸出 <b>${out.width}×${out.height}</b> px · ${big?`<span style="color:var(--warn);font-weight:600">${fmtKB(b.size)}（超過 1 MB）</span>`:fmtKB(b.size)+' ✓'}`
+        + `<br><span class="hint">原圖 ${single.src.width}×${single.src.height}${single.crop?`，已裁切 ${single.crop.w}×${single.crop.h}`:''} · ${escapeHtml(single.name)}</span>`;
+    });
+  }
+  $('#singleFile').onchange=async()=>{
+    const f=$('#singleFile').files[0]; if(!f) return;
+    try{ single={id:-1, name:f.name, src:await fileToCanvas(f)}; }
+    catch(e){ alert('無法讀取這張圖片'); return; }
+    ['#singleCrop','#singleAdd','#singleDl'].forEach(x=>$(x).disabled=false);
+    renderSingle();
+  };
+  $('#singleKind').onchange=renderSingle;
+  $('#singleCrop').onclick=()=>{ if(!single) return; if(!single.crop) single.cropRatio=KIND_RATIO[$('#singleKind').value]; openCrop(single); };
+  $('#singleAdd').onclick=()=>{
+    if(!single) return;
+    const it={id:++uid, name:single.name, src:single.src, crop:single.crop, cropTrim:single.cropTrim, cropRatio:single.cropRatio};
+    renderSticker(it,opts()); items.push(it); refreshUI();
+    $('#singleAdd').textContent='已加入 ✓'; setTimeout(()=>$('#singleAdd').textContent='加入貼圖組',1500);
+  };
+  $('#singleDl').onclick=async()=>{
+    if(!singleOut) return;
+    const b=singleBlob || await toBlob(singleOut), kind=$('#singleKind').value;
+    const base=single.name.replace(/\.[^.]+$/,'');
+    const name = kind==='main' ? 'main.png' : kind==='tab' ? 'tab.png' : `${base}_${singleOut.width}x${singleOut.height}.png`;
+    const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  };
 
   function updateStatus(){
     const o=opts(), n=items.length, s=$('#status');
@@ -444,17 +574,11 @@
   ['dragleave','drop'].forEach(t=>drop.addEventListener(t,()=>drop.classList.remove('over')));
   drop.addEventListener('drop',e=>{ e.preventDefault(); addFiles(e.dataTransfer.files); });
 
-  $('#doSplit').onclick=async()=>{
-    const f=$('#sheet').files[0]; if(!f){ $('#sheet').click(); return; }
-    const rows=Math.max(1,+$('#rows').value|0), cols=Math.max(1,+$('#cols').value|0);
-    const src=await fileToCanvas(f), cw=src.width/cols, ch=src.height/rows, list=[];
-    for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
-      const x=Math.round(c*cw), y=Math.round(r*ch), w=Math.round((c+1)*cw)-x, h=Math.round((r+1)*ch)-y;
-      const cell=newCanvas(w,h); ctx2d(cell).drawImage(src,x,y,w,h,0,0,w,h);
-      if(contentBox(cell) || opts().removeBg) list.push({name:`${f.name} [${r+1}-${c+1}]`, canvas:cell});
-    }
-    await addCanvases(list); $('#sheet').value='';
+  $('#sheet').onchange=async()=>{
+    const f=$('#sheet').files[0]; if(!f) return;
+    try{ openSheet(await fileToCanvas(f), f.name); } finally { $('#sheet').value=''; }
   };
+  $('#reopenSheet').onclick=()=>{ if(sh.src) openSheet(sh.src, sh.name, true); };
 
   $('#sortName').onclick=()=>{ items.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})); refreshUI(); };
   $('#clearAll').onclick=()=>{ if(items.length && confirm('確定清除全部圖片？')){ items=[]; mainId=tabId=null; refreshUI(); } };
@@ -538,8 +662,8 @@
   }
   function closeCrop(){ modal.hidden=true; cm.item=null; cm.drag=null; }
 
-  function calcRect({d,r0},dx,dy){
-    const W=cm.W, H=cm.H, ratio=ratioVal(), MIN=12;
+  function calcRect({d,r0},dx,dy){ return calcRectG(d,r0,dx,dy,cm.W,cm.H,ratioVal(),12); }
+  function calcRectG(d,r0,dx,dy,W,H,ratio,MIN){
     if(d==='move') return {...r0, x:clamp(r0.x+dx,0,W-r0.w), y:clamp(r0.y+dy,0,H-r0.h)};
     let L=r0.x, T=r0.y, R=r0.x+r0.w, B=r0.y+r0.h;
     if(d.includes('w')) L=clamp(L+dx,0,R-MIN);
@@ -582,18 +706,161 @@
   const applyCrop=()=>{
     const it=cm.item;
     it.crop=cropFromRect(); it.cropTrim=$('#cropTrim').checked; it.cropRatio=$('#ratio').value;
-    renderSticker(it,opts()); closeCrop(); refreshUI();
+    closeCrop();
+    if(it===single){ renderSingle(); return; }
+    renderSticker(it,opts()); refreshUI();
   };
   $('#cropApply').onclick=applyCrop;
   $('#cropReset').onclick=()=>{
     const it=cm.item; delete it.crop; delete it.cropTrim; delete it.cropRatio;
-    renderSticker(it,opts()); closeCrop(); refreshUI();
+    closeCrop();
+    if(it===single){ renderSingle(); return; }
+    renderSticker(it,opts()); refreshUI();
   };
   document.addEventListener('keydown',e=>{
     if(modal.hidden) return;
     if(e.key==='Escape') closeCrop();
     else if(e.key==='Enter' && e.target.tagName!=='SELECT') { e.preventDefault(); applyCrop(); }
   });
+
+  // ---------- 大圖手動框選 ----------
+  const sh={src:null,name:'',boxes:[],sel:-1,scale:1,drag:null};
+  const sModal=$('#sheetModal'), sStage=$('#sheetStage'), sCanvas=$('#sheetCanvas'), sBoxes=$('#sheetBoxes');
+  const HANDLES=['nw','n','ne','e','se','s','sw','w'].map(d=>`<i data-d="${d}"></i>`).join('');
+  function sRatio(){ const v=$('#sRatio').value; if(v==='0') return 0; const [a,b]=v.split('/').map(Number); return b ? a/b : a; }
+  function roundBox(b){
+    const W=sh.src.width, H=sh.src.height;
+    const x=clamp(Math.round(b.x),0,W-1), y=clamp(Math.round(b.y),0,H-1);
+    return {x, y, w:clamp(Math.round(b.w),1,W-x), h:clamp(Math.round(b.h),1,H-y)};
+  }
+  function fitInto(cell,ratio){
+    if(!ratio) return {...cell};
+    let w=cell.w, h=cell.h; if(w/h>ratio) w=h*ratio; else h=w/ratio;
+    return {x:cell.x+(cell.w-w)/2, y:cell.y+(cell.h-h)/2, w, h};
+  }
+  function openSheet(canvas,name,keep){
+    if(!keep || sh.src!==canvas){ sh.boxes=[]; sh.sel=-1; }
+    sh.src=canvas; sh.name=name;
+    $('#sZoom').value='fit'; sModal.hidden=false;
+    $('#sheetInfo').textContent=`${name}（${canvas.width}×${canvas.height} px）`;
+    layoutSheet();
+  }
+  function layoutSheet(){
+    const W=sh.src.width, H=sh.src.height, z=$('#sZoom').value, narrow=window.innerWidth<760;
+    let s;
+    if(z==='fit'){
+      const boxW=Math.min(window.innerWidth-24,1180);
+      const aw=narrow ? boxW-60 : boxW-32-316-40, ah=narrow ? window.innerHeight*0.55-30 : window.innerHeight-330;
+      s=Math.min(aw/W, ah/H);
+    } else s=+z;
+    sh.scale=s;
+    sCanvas.width=Math.max(1,Math.round(W*s)); sCanvas.height=Math.max(1,Math.round(H*s));
+    const cx=sCanvas.getContext('2d'); cx.imageSmoothingQuality='high'; cx.drawImage(sh.src,0,0,sCanvas.width,sCanvas.height);
+    renderBoxes(); updateSheetPreview();
+  }
+  function renderBoxes(){
+    const s=sh.scale;
+    sBoxes.innerHTML='';
+    sh.boxes.forEach((b,i)=>{
+      const el=document.createElement('div');
+      el.className='sbox'+(i===sh.sel?' sel hd':''); el.dataset.i=i;
+      Object.assign(el.style,{left:b.x*s+'px',top:b.y*s+'px',width:b.w*s+'px',height:b.h*s+'px'});
+      el.innerHTML=`<b>${i+1}</b>`+(i===sh.sel?HANDLES:'');
+      sBoxes.appendChild(el);
+    });
+    const n=sh.boxes.length, target=opts().count;
+    $('#sheetCount').innerHTML = n ? `已框 <b>${n}</b> 個（目前已有 ${items.length} 張，設定 ${target} 張）` : '還沒有框，在圖上拖曳畫出第一個框';
+    $('#sAdd').disabled=!n; $('#sAdd').textContent = n ? `加入 ${n} 張貼圖` : '加入貼圖';
+    $('#sDel').disabled = sh.sel<0;
+  }
+  function updateSheetPreview(){
+    const pc=$('#sheetPrev'), b=sh.boxes[sh.sel];
+    if(!b){ pc.width=1; pc.height=1; $('#sheetOut').textContent='點一個框來預覽'; return; }
+    const o=opts(), c=roundBox(b);
+    const out=compose(prepare({src:sh.src,crop:c,cropTrim:$('#sTrim').checked},o), SPEC.sticker.w, SPEC.sticker.h, o.margin, o.mode==='fixed', o.upscale);
+    pc.width=out.width; pc.height=out.height; pc.getContext('2d').drawImage(out,0,0);
+    $('#sheetOut').textContent=`第 ${sh.sel+1} 張 · 框 ${c.w}×${c.h} → 輸出 ${out.width}×${out.height} px`;
+  }
+  function srcPoint(e){
+    const r=sCanvas.getBoundingClientRect();
+    return {x:clamp((e.clientX-r.left)/sh.scale,0,sh.src.width), y:clamp((e.clientY-r.top)/sh.scale,0,sh.src.height)};
+  }
+  sStage.addEventListener('pointerdown',e=>{
+    if(e.button>0) return;
+    e.preventDefault();
+    const d=e.target.dataset.d, boxEl=e.target.closest('.sbox');
+    if(d && sh.sel>=0){ sh.drag={mode:'edit',d,i:sh.sel,x:e.clientX,y:e.clientY,r0:{...sh.boxes[sh.sel]}}; }
+    else if(boxEl){ const i=+boxEl.dataset.i; sh.sel=i; sh.drag={mode:'edit',d:'move',i,x:e.clientX,y:e.clientY,r0:{...sh.boxes[i]}}; renderBoxes(); }
+    else { sh.drag={mode:'new',p0:srcPoint(e),i:-1}; }
+    sStage.setPointerCapture(e.pointerId);
+  });
+  sStage.addEventListener('pointermove',e=>{
+    const g=sh.drag; if(!g) return;
+    const W=sh.src.width, H=sh.src.height, ratio=sRatio();
+    if(g.mode==='edit'){
+      const s=sh.scale, r0=g.r0;
+      // 移動/縮放既有框：比例只在框本身符合比例時才鎖定
+      const lock = ratio && Math.abs(r0.w/r0.h-ratio)<0.02 ? ratio : 0;
+      sh.boxes[g.i]=calcRectG(g.d,r0,(e.clientX-g.x)/s,(e.clientY-g.y)/s,W,H,lock,8);
+    } else {
+      const p=srcPoint(e), p0=g.p0;
+      let w=Math.abs(p.x-p0.x), h=Math.abs(p.y-p0.y);
+      if(g.i<0 && Math.max(w,h)*sh.scale<6) return;
+      const sx=p.x>=p0.x?1:-1, sy=p.y>=p0.y?1:-1;
+      const maxW=sx>0?W-p0.x:p0.x, maxH=sy>0?H-p0.y:p0.y;
+      if(ratio){ if(w/Math.max(h,1e-6)>ratio) h=w/ratio; else w=h*ratio; w=Math.min(w,maxW,maxH*ratio); h=w/ratio; }
+      else { w=Math.min(w,maxW); h=Math.min(h,maxH); }
+      const box={x:sx>0?p0.x:p0.x-w, y:sy>0?p0.y:p0.y-h, w:Math.max(w,1), h:Math.max(h,1)};
+      if(g.i<0){ sh.boxes.push(box); g.i=sh.boxes.length-1; } else sh.boxes[g.i]=box;
+      sh.sel=g.i;
+    }
+    renderBoxes();
+  });
+  const endSheetDrag=()=>{
+    const g=sh.drag; if(!g) return; sh.drag=null;
+    if(g.mode==='new' && g.i<0) sh.sel=-1;
+    renderBoxes(); updateSheetPreview();
+  };
+  sStage.addEventListener('pointerup',endSheetDrag);
+  sStage.addEventListener('pointercancel',endSheetDrag);
+
+  $('#sZoom').onchange=layoutSheet;
+  $('#sTrim').onchange=updateSheetPreview;
+  $('#sRatio').onchange=()=>{
+    const b=sh.boxes[sh.sel], r=sRatio();
+    if(b && r){ sh.boxes[sh.sel]=fitInto(b,r); renderBoxes(); updateSheetPreview(); }
+  };
+  $('#gMake').onclick=()=>{
+    if(sh.boxes.length && !confirm('產生格線框會取代目前所有的框，確定嗎？')) return;
+    const rows=clamp(+$('#gRows').value|0,1,20), cols=clamp(+$('#gCols').value|0,1,20);
+    const W=sh.src.width, H=sh.src.height, cw=W/cols, ch=H/rows, ratio=sRatio();
+    sh.boxes=[];
+    for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) sh.boxes.push(fitInto({x:c*cw,y:r*ch,w:cw,h:ch},ratio));
+    sh.sel=-1; renderBoxes(); updateSheetPreview();
+  };
+  $('#sSort').onclick=()=>{
+    const cur=sh.boxes[sh.sel];
+    sh.boxes.sort((a,b)=>{ const ay=a.y+a.h/2, by=b.y+b.h/2; return Math.abs(ay-by)<Math.min(a.h,b.h)/2 ? (a.x-b.x) : (ay-by); });
+    sh.sel=sh.boxes.indexOf(cur); renderBoxes(); updateSheetPreview();
+  };
+  const delSel=()=>{ if(sh.sel<0) return; sh.boxes.splice(sh.sel,1); sh.sel=-1; renderBoxes(); updateSheetPreview(); };
+  $('#sDel').onclick=delSel;
+  $('#sClear').onclick=()=>{ if(sh.boxes.length && confirm('清除全部的框？')){ sh.boxes=[]; sh.sel=-1; renderBoxes(); updateSheetPreview(); } };
+  $('#sCancel').onclick=()=>{ sModal.hidden=true; $('#reopenSheet').hidden=!sh.src; };
+  $('#sAdd').onclick=()=>{
+    const o=opts(), trim=$('#sTrim').checked, base=sh.name.replace(/\.[^.]+$/,'');
+    sh.boxes.forEach((b,i)=>{
+      const it={id:++uid, name:`${base} #${i+1}`, src:sh.src, crop:roundBox(b), cropTrim:trim, cropRatio:'0'};
+      renderSticker(it,o); items.push(it);
+    });
+    sh.boxes=[]; sh.sel=-1; sModal.hidden=true; $('#reopenSheet').hidden=false;
+    refreshUI();
+  };
+  document.addEventListener('keydown',e=>{
+    if(sModal.hidden || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if(e.key==='Delete' || e.key==='Backspace'){ e.preventDefault(); delSel(); }
+  });
+  window.addEventListener('resize',()=>{ if(!sModal.hidden && $('#sZoom').value==='fit') layoutSheet(); });
 
   refreshUI();
 })();
