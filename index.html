@@ -102,6 +102,14 @@
   .sbox.sel b{background:#ff8a00;left:12px}
   .sbox.sel i{background:#ff8a00}
   #sheetPrev{max-width:100%;outline:1px dashed rgba(6,199,85,.7)}
+  /* 清除畫筆 */
+  #eraseScroll{flex:1 1 480px;overflow:auto;min-width:0;background:#eef1f3;border-radius:8px;max-height:calc(100vh - 300px)}
+  #eraseStage{position:relative;display:inline-block;margin:12px;line-height:0;touch-action:none;cursor:none}
+  #eraseView{display:block}
+  #eraseCursor{position:absolute;border:1.5px solid #e5484d;border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px rgba(255,255,255,.9);display:none;transform:translate(-50%,-50%)}
+  #eraseCursor.restore{border-color:var(--green)}
+  .seg.small button{padding:6px 14px;font-size:14px}
+  #erasePrev{max-width:100%;outline:1px dashed rgba(6,199,85,.7)}
   @media (max-width:760px){ .crop-side{flex:1 1 100%} #sheetScroll{max-height:55vh} }
 </style>
 </head>
@@ -186,6 +194,7 @@
         </select>
       </label>
       <button id="singleCrop" disabled>✂ 裁切</button>
+      <button id="singleErase" disabled>🧽 清除</button>
       <button id="singleAdd" disabled title="把這張也加到下方的列表">加入<span class="mname">貼圖</span>組</button>
       <button class="primary" id="singleDl" disabled style="padding:8px 20px;font-size:15px">下載 PNG</button>
     </div>
@@ -315,6 +324,47 @@
   </div>
 </div>
 
+<div id="eraseModal" class="modal" hidden>
+  <div class="modal-box">
+    <div class="modal-head"><b>清除畫筆</b><span id="eraseInfo"></span></div>
+    <div class="row sheet-tools">
+      <div class="seg small">
+        <button id="eModeErase" class="on">🧽 擦除</button>
+        <button id="eModeRestore">↺ 還原</button>
+      </div>
+      <label>筆刷大小 <input type="range" id="eSize" min="2" max="120" value="24"> <span id="eSizeV">24</span> px</label>
+      <label>縮放
+        <select id="eZoom"><option value="fit">符合視窗</option><option value="1">100%</option><option value="2">200%</option><option value="3">300%</option><option value="4">400%</option></select>
+      </label>
+      <label><input type="checkbox" id="eGhost" checked> 淡淡顯示被擦掉的部分</label>
+      <button id="eUndo" title="Ctrl+Z">↶ 復原</button>
+      <button id="eClear">全部還原</button>
+    </div>
+    <div class="crop-body">
+      <div id="eraseScroll"><div id="eraseStage" class="checker"><canvas id="eraseView"></canvas><div id="eraseCursor"></div></div></div>
+      <div class="crop-side">
+        <div class="pv">
+          <div style="font-size:13px;color:var(--muted);margin-bottom:6px">輸出預覽</div>
+          <canvas id="erasePrev" class="checker" width="1" height="1"></canvas>
+          <div id="eraseOut" style="font-weight:600;margin-top:4px"></div>
+        </div>
+        <ul class="rules" style="padding-left:18px">
+          <li>在圖上拖曳就能擦掉多餘的部分（例如旁邊貼圖黏過來的邊）</li>
+          <li>擦錯了切到「還原」畫筆畫回來，或按 Ctrl+Z 復原</li>
+          <li>細節處可以放大到 200%～400% 再擦</li>
+          <li>[ 和 ] 鍵可以縮小、放大筆刷</li>
+          <li>擦掉的部分只影響這一張，不會動到原圖或其他貼圖</li>
+        </ul>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span style="flex:1"></span>
+      <button id="eCancel">取消</button>
+      <button class="primary" id="eApply" style="padding:8px 20px;font-size:15px">套用</button>
+    </div>
+  </div>
+</div>
+
 <footer>非 LINE 官方工具。規格依 LINE Creators Market 製作指南整理，提交前仍請以官方最新規定為準。</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -403,10 +453,16 @@
 
   function prepare(item, o){
     const c = item.crop;
-    const key = (o.removeBg ? 'bg'+o.tol : 'raw') + (c ? `|${c.x},${c.y},${c.w},${c.h}|${item.cropTrim?1:0}` : '');
+    const key = (o.removeBg ? 'bg'+o.tol : 'raw') + (c ? `|${c.x},${c.y},${c.w},${c.h}|${item.cropTrim?1:0}` : '') + `|e${item.eraseVer||0}`;
     if(item.prepKey !== key){
       let img = item.src;
       if(c){ const t=newCanvas(c.w,c.h); ctx2d(t).drawImage(img,c.x,c.y,c.w,c.h,0,0,c.w,c.h); img=t; }
+      if(item.erase){
+        if(img===item.src){ const t=newCanvas(img.width,img.height); ctx2d(t).drawImage(img,0,0); img=t; }
+        const g=ctx2d(img); g.globalCompositeOperation='destination-out';
+        g.drawImage(item.erase.canvas, item.erase.x-(c?c.x:0), item.erase.y-(c?c.y:0));
+        g.globalCompositeOperation='source-over';
+      }
       if(o.removeBg) img = removeBackground(img,o.tol);
       const full = {x:0,y:0,w:img.width,h:img.height};
       // 手動裁切時預設完全照裁切範圍；未裁切或勾選修邊時才自動修掉透明空白
@@ -474,6 +530,7 @@
     const acts=document.createElement('div'); acts.className='acts';
     const btn=(t,f,title)=>{ const b=document.createElement('button'); b.textContent=t; if(title)b.title=title; b.onclick=e=>{e.stopPropagation();f();}; acts.appendChild(b); };
     btn('✂ 裁切',()=>openCrop(item),'手動裁切');
+    btn('🧽 清除',()=>openErase(item),'用畫筆擦掉多餘的部分');
     pic.addEventListener('dblclick',()=>openCrop(item));
     pic.title='雙擊可裁切';
     btn('◀',()=>move(idx,-1),'往前');
@@ -501,7 +558,7 @@
   function updateCardMeta(item){
     if(!item.metaEl) return;
     const effMain = mainId ?? items[0]?.id, effTab = tabId ?? items[0]?.id;
-    const tags = (prof().hasMain && item.id===effMain?'<span class="tag">主圖</span>':'') + (item.id===effTab?'<span class="tag">標籤</span>':'') + (item.crop?'<span class="tag crop">已裁切</span>':'');
+    const tags = (prof().hasMain && item.id===effMain?'<span class="tag">主圖</span>':'') + (item.id===effTab?'<span class="tag">標籤</span>':'') + (item.crop?'<span class="tag crop">已裁切</span>':'') + (item.erase?'<span class="tag crop">已擦除</span>':'');
     const size = item.bytes==null ? '計算中…' : (item.bytes>MAX_BYTES ? `<span class="big">${fmtKB(item.bytes)}（超過 1 MB）</span>` : fmtKB(item.bytes));
     item.metaEl.innerHTML = `<div><span class="fn">${pad(item.idx+1)}.png</span><span class="tags">${tags}</span></div>
       <div>${item.out.width}×${item.out.height} · ${size}</div>
@@ -549,14 +606,14 @@
     const f=$('#singleFile').files[0]; if(!f) return;
     try{ single={id:-1, name:f.name, src:await fileToCanvas(f)}; }
     catch(e){ alert('無法讀取這張圖片'); return; }
-    ['#singleCrop','#singleAdd','#singleDl'].forEach(x=>$(x).disabled=false);
+    ['#singleCrop','#singleErase','#singleAdd','#singleDl'].forEach(x=>$(x).disabled=false);
     renderSingle();
   };
   $('#singleKind').onchange=renderSingle;
   $('#singleCrop').onclick=()=>{ if(!single) return; if(!single.crop){ const k=$('#singleKind').value; single.cropRatio = k==='item' ? prof().ratio : KIND_RATIO[k]; } openCrop(single); };
   $('#singleAdd').onclick=()=>{
     if(!single) return;
-    const it={id:++uid, name:single.name, src:single.src, crop:single.crop, cropTrim:single.cropTrim, cropRatio:single.cropRatio};
+    const it={id:++uid, name:single.name, src:single.src, crop:single.crop, cropTrim:single.cropTrim, cropRatio:single.cropRatio, erase:single.erase, eraseVer:single.eraseVer};
     renderSticker(it,opts()); items.push(it); refreshUI();
     const sb=$('#singleAdd'), old=sb.innerHTML; sb.textContent='已加入 ✓'; setTimeout(()=>sb.innerHTML=old,1500);
   };
@@ -704,7 +761,7 @@
   }
   function updateCropPreview(){
     const o=opts();
-    const tmp={src:cm.item.src, crop:cropFromRect(), cropTrim:$('#cropTrim').checked};
+    const tmp={src:cm.item.src, crop:cropFromRect(), cropTrim:$('#cropTrim').checked, erase:cm.item.erase, eraseVer:cm.item.eraseVer};
     const kind = cm.item===single ? $('#singleKind').value : 'item';
     const out=outFor(prepare(tmp,o), kind, o);
     const pc=$('#cropPrev'); pc.width=out.width; pc.height=out.height; pc.getContext('2d').drawImage(out,0,0);
@@ -926,6 +983,139 @@
     if(e.key==='Delete' || e.key==='Backspace'){ e.preventDefault(); delSel(); }
   });
   window.addEventListener('resize',()=>{ if(!sModal.hidden && $('#sZoom').value==='fit') layoutSheet(); });
+
+  // ---------- 清除畫筆 ----------
+  const er={item:null, region:null, mask:null, mx:0, my:0, scale:1, mode:'erase', undo:[], drawing:false, last:null};
+  const eModal=$('#eraseModal'), eStage=$('#eraseStage'), eView=$('#eraseView'), eCursor=$('#eraseCursor');
+
+  function openErase(item){
+    er.item=item;
+    const src=item.src, c=item.crop;
+    const R = c ? {...c} : {x:0,y:0,w:src.width,h:src.height};
+    er.region=R;
+    // 遮罩用原圖座標；若之前擦過的範圍不同，取聯集
+    let mx=R.x, my=R.y, mw=R.w, mh=R.h;
+    const old=item.erase;
+    if(old){
+      const x0=Math.min(mx,old.x), y0=Math.min(my,old.y);
+      const x1=Math.max(mx+mw, old.x+old.canvas.width), y1=Math.max(my+mh, old.y+old.canvas.height);
+      mx=x0; my=y0; mw=x1-x0; mh=y1-y0;
+    }
+    er.mask=newCanvas(mw,mh); er.mx=mx; er.my=my;
+    if(old) ctx2d(er.mask).drawImage(old.canvas, old.x-mx, old.y-my);
+    er.undo=[]; setEMode('erase');
+    $('#eZoom').value='fit';
+    $('#eraseInfo').textContent=`${item.name}（${R.w}×${R.h} px）`;
+    eModal.hidden=false;
+    layoutErase(); updateErasePreview();
+  }
+  function closeErase(){ eModal.hidden=true; er.item=null; er.drawing=false; }
+
+  function layoutErase(){
+    const R=er.region, z=$('#eZoom').value, narrow=window.innerWidth<760;
+    let s;
+    if(z==='fit'){
+      const boxW=Math.min(window.innerWidth-24,1180);
+      const aw=narrow ? boxW-60 : boxW-32-316-40, ah=narrow ? window.innerHeight*0.55-30 : window.innerHeight-330;
+      s=Math.min(aw/R.w, ah/R.h);
+    } else s=+z;
+    er.scale=s;
+    eView.width=Math.max(1,Math.round(R.w*s)); eView.height=Math.max(1,Math.round(R.h*s));
+    drawErase(); updateCursorSize();
+  }
+  function drawErase(){
+    const R=er.region, s=er.scale, g=eView.getContext('2d'), W=eView.width, H=eView.height;
+    g.clearRect(0,0,W,H);
+    g.imageSmoothingEnabled = s<1;
+    if($('#eGhost').checked){ g.globalAlpha=0.22; g.drawImage(er.item.src,R.x,R.y,R.w,R.h,0,0,W,H); g.globalAlpha=1; }
+    const t=newCanvas(W,H), tg=t.getContext('2d');
+    tg.imageSmoothingEnabled = s<1;
+    tg.drawImage(er.item.src,R.x,R.y,R.w,R.h,0,0,W,H);
+    tg.globalCompositeOperation='destination-out';
+    tg.drawImage(er.mask, R.x-er.mx, R.y-er.my, R.w, R.h, 0, 0, W, H);
+    g.drawImage(t,0,0);
+  }
+  function updateErasePreview(){
+    if(!er.item) return;
+    const o=opts(), it=er.item;
+    const tmp={src:it.src, crop:it.crop, cropTrim:it.cropTrim, erase:{canvas:er.mask,x:er.mx,y:er.my}, eraseVer:'tmp'+Math.random()};
+    const kind = it===single ? $('#singleKind').value : 'item';
+    const out=outFor(prepare(tmp,o), kind, o);
+    const pc=$('#erasePrev'); pc.width=out.width; pc.height=out.height; pc.getContext('2d').drawImage(out,0,0);
+    $('#eraseOut').textContent=`輸出 ${out.width}×${out.height} px`;
+  }
+  function setEMode(m){
+    er.mode=m;
+    $('#eModeErase').classList.toggle('on',m==='erase');
+    $('#eModeRestore').classList.toggle('on',m==='restore');
+    eCursor.classList.toggle('restore',m==='restore');
+  }
+  function brushSrc(){ return (+$('#eSize').value) / er.scale; }   // 筆刷大小以螢幕像素為準
+  function updateCursorSize(){ const d=+$('#eSize').value; eCursor.style.width=d+'px'; eCursor.style.height=d+'px'; }
+  function eventPos(e){
+    const r=eView.getBoundingClientRect();
+    return { vx:e.clientX-r.left, vy:e.clientY-r.top,
+             x:(e.clientX-r.left)/er.scale + er.region.x - er.mx, y:(e.clientY-r.top)/er.scale + er.region.y - er.my };
+  }
+  function stroke(a,b){
+    const g=ctx2d(er.mask);
+    g.globalCompositeOperation = er.mode==='erase' ? 'source-over' : 'destination-out';
+    g.strokeStyle='#000'; g.fillStyle='#000'; g.lineCap='round'; g.lineJoin='round';
+    g.lineWidth=brushSrc();
+    g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke();
+    g.beginPath(); g.arc(b.x,b.y,brushSrc()/2,0,Math.PI*2); g.fill();
+    g.globalCompositeOperation='source-over';
+  }
+  function pushUndo(){
+    const c=newCanvas(er.mask.width,er.mask.height); ctx2d(c).drawImage(er.mask,0,0);
+    er.undo.push(c); if(er.undo.length>40) er.undo.shift();
+  }
+  eStage.addEventListener('pointerdown',e=>{
+    if(e.button>0) return;
+    e.preventDefault(); eStage.setPointerCapture(e.pointerId);
+    pushUndo(); er.drawing=true;
+    const p=eventPos(e); er.last=p; stroke(p,p); drawErase();
+  });
+  eStage.addEventListener('pointermove',e=>{
+    const p=eventPos(e);
+    eCursor.style.display='block'; eCursor.style.left=(p.vx)+'px'; eCursor.style.top=(p.vy)+'px';
+    if(!er.drawing) return;
+    stroke(er.last,p); er.last=p; drawErase();
+  });
+  const endStroke=()=>{ if(er.drawing){ er.drawing=false; updateErasePreview(); } };
+  eStage.addEventListener('pointerup',endStroke);
+  eStage.addEventListener('pointercancel',endStroke);
+  eStage.addEventListener('pointerleave',()=>{ eCursor.style.display='none'; });
+
+  $('#eModeErase').onclick=()=>setEMode('erase');
+  $('#eModeRestore').onclick=()=>setEMode('restore');
+  $('#eSize').oninput=()=>{ $('#eSizeV').textContent=$('#eSize').value; updateCursorSize(); };
+  $('#eZoom').onchange=layoutErase;
+  $('#eGhost').onchange=drawErase;
+  const eUndo=()=>{ const c=er.undo.pop(); if(!c) return; const g=ctx2d(er.mask); g.clearRect(0,0,er.mask.width,er.mask.height); g.drawImage(c,0,0); drawErase(); updateErasePreview(); };
+  $('#eUndo').onclick=eUndo;
+  $('#eClear').onclick=()=>{ pushUndo(); ctx2d(er.mask).clearRect(0,0,er.mask.width,er.mask.height); drawErase(); updateErasePreview(); };
+  $('#eCancel').onclick=closeErase;
+  $('#eApply').onclick=()=>{
+    const it=er.item, m=er.mask;
+    // 沒擦任何東西就不存遮罩
+    const d=ctx2d(m).getImageData(0,0,m.width,m.height).data;
+    let any=false; for(let i=3;i<d.length;i+=4){ if(d[i]){ any=true; break; } }
+    if(any) it.erase={canvas:m, x:er.mx, y:er.my}; else delete it.erase;
+    it.eraseVer=(it.eraseVer||0)+1;
+    closeErase();
+    if(it===single){ renderSingle(); return; }
+    renderSticker(it,opts()); refreshUI();
+  };
+  $('#singleErase').onclick=()=>{ if(single) openErase(single); };
+  document.addEventListener('keydown',e=>{
+    if(eModal.hidden || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='z'){ e.preventDefault(); eUndo(); }
+    else if(e.key==='['||e.key===']'){ const el=$('#eSize'); el.value=Math.max(2,Math.min(120,+el.value+(e.key===']'?4:-4))); el.oninput(); }
+    else if(e.key==='e') setEMode('erase');
+    else if(e.key==='r') setEMode('restore');
+  });
+  window.addEventListener('resize',()=>{ if(!eModal.hidden && $('#eZoom').value==='fit') layoutErase(); });
 
   refreshUI();
 })();
